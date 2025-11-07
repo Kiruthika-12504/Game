@@ -1,0 +1,159 @@
+@page "/lightsout"
+@using Microsoft.JSInterop
+@using Microsoft.AspNetCore.Components.Web
+@inject IJSRuntime JS
+
+<h3>💡 Lights Out</h3>
+
+<div>
+    Difficulty:
+    <select @onchange="OnDifficultyChanged">
+        <option value="Easy" selected>Easy</option>
+        <option value="Medium">Medium</option>
+        <option value="Hard">Hard</option>
+    </select>
+</div>
+
+<table style="border-spacing: 4px; margin-top: 10px;">
+    @for (int row = 0; row < gridSize; row++)
+    {
+        <tr>
+            @for (int col = 0; col < gridSize; col++)
+            {
+                var currentRow = row;
+                var currentCol = col;
+                <td>
+                    <button @onclick="@(() => ToggleCell(currentRow, currentCol))"
+                            style="font-size: 2rem; width: 3rem; height: 3rem;">
+                        @(grid[currentRow, currentCol] ? "💡" : "⬛")
+                    </button>
+                </td>
+            }
+        </tr>
+    }
+</table>
+
+@if (IsGameWon())
+{
+    <p>🎉 You won!</p>
+}
+else
+{
+    <p>Turn off all the lights!</p>
+    <button @onclick="ShowHint">🧠 Show Hint</button>
+    <p>@hintMessage</p>
+}
+
+<button @onclick="ResetGame">🔄 Reset</button>
+
+@code {
+    private const int gridSize = 5;
+    private bool[,] grid = new bool[gridSize, gridSize];
+    private string difficulty = "Easy";
+    private string hintMessage = "";
+
+    protected override void OnInitialized()
+    {
+        ResetGame();
+    }
+
+    private async void ToggleCell(int row, int col)
+    {
+        Toggle(row, col);
+        Toggle(row - 1, col);
+        Toggle(row + 1, col);
+        Toggle(row, col - 1);
+        Toggle(row, col + 1);
+
+        hintMessage = "";
+
+        await JS.InvokeVoidAsync("playClickSound");
+
+        if (IsGameWon())
+        {
+            await JS.InvokeVoidAsync("playWinSound");
+        }
+
+        StateHasChanged();
+    }
+
+    private void Toggle(int row, int col)
+    {
+        if (row >= 0 && row < gridSize && col >= 0 && col < gridSize)
+        {
+            grid[row, col] = !grid[row, col];
+        }
+    }
+
+    private void ResetGame()
+    {
+        // Step 1: Start with all lights off
+        for (int row = 0; row < gridSize; row++)
+            for (int col = 0; col < gridSize; col++)
+                grid[row, col] = false;
+
+        // Step 2: Apply a number of random toggle moves depending on difficulty
+        var rng = new Random();
+        int moveCount = difficulty switch
+        {
+            "Easy" => 3,
+            "Medium" => 7,
+            "Hard" => 15,
+            _ => 3
+        };
+
+        for (int i = 0; i < moveCount; i++)
+        {
+            int row = rng.Next(gridSize);
+            int col = rng.Next(gridSize);
+            // Use the same toggle logic to simulate a user move
+            Toggle(row, col);
+            Toggle(row - 1, col);
+            Toggle(row + 1, col);
+            Toggle(row, col - 1);
+            Toggle(row, col + 1);
+        }
+
+        hintMessage = "";
+    }
+
+    private bool IsGameWon()
+    {
+        foreach (var cell in grid)
+            if (cell) return false;
+        return true;
+    }
+
+    private void ShowHint()
+    {
+        hintMessage = GetAISuggestion();
+    }
+
+    private string GetAISuggestion()
+    {
+        for (int row = 0; row < gridSize - 1; row++)
+        {
+            for (int col = 0; col < gridSize; col++)
+            {
+                if (grid[row, col])
+                {
+                    return $"💡 Suggestion: Try clicking below ({row + 2}, {col + 1})";
+                }
+            }
+        }
+
+        for (int col = 0; col < gridSize; col++)
+        {
+            if (grid[gridSize - 1, col])
+                return $"🔚 Try clicking bottom row at ({gridSize}, {col + 1})";
+        }
+
+        return "🎯 No lights to chase. Try toggling strategically!";
+    }
+
+    private void OnDifficultyChanged(ChangeEventArgs e)
+    {
+        difficulty = e.Value?.ToString() ?? "Easy";
+        ResetGame();
+    }
+}

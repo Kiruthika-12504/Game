@@ -1,0 +1,123 @@
+@page "/breakout"
+@using Microsoft.AspNetCore.Components.Web
+@inject IJSRuntime JS
+
+<h3>🧱 Breakout Game</h3>
+
+<canvas @ref="gameCanvas" width="600" height="400"
+        style="border:1px solid #ccc; background:#111;" @onmousemove="OnMouseMove"></canvas>
+
+@if (gameOver)
+{
+    <p style="color:white;">
+        @(isWin ? "🏆 You Win!" : "💥 Game Over!")
+    </p>
+    <button @onclick="StartGame">Restart</button>
+}
+
+@code {
+    private ElementReference gameCanvas;
+    private bool gameOver = false;
+    private bool isWin = false;
+
+    private float ballX = 300, ballY = 200, ballDX = 2, ballDY = -2, ballRadius = 8;
+    private float paddleX = 250, paddleWidth = 100, paddleHeight = 10;
+
+    private float[] brickX;
+    private float[] brickY;
+    private bool[] brickVisible;
+    private int brickCount = 5;
+    private float brickWidth = 100, brickHeight = 20;
+
+    private System.Timers.Timer timer;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+            StartGame();
+    }
+
+    void StartGame()
+    {
+        ballX = 300; ballY = 200;
+        ballDX = 2; ballDY = -2;
+        paddleX = 250;
+        gameOver = false;
+        isWin = false;
+
+        brickX = Enumerable.Range(0, brickCount).Select(i => i * (brickWidth + 10) + 20).ToArray();
+        brickY = Enumerable.Repeat(40f, brickCount).ToArray();
+        brickVisible = Enumerable.Repeat(true, brickCount).ToArray();
+
+        timer?.Stop();
+        timer = new System.Timers.Timer(16);
+        timer.Elapsed += async (s, e) =>
+        {
+            UpdateGame();
+            await JS.InvokeVoidAsync("breakout.drawGame", gameCanvas, new
+            {
+                ballX, ballY, ballRadius,
+                paddleX, paddleWidth, paddleHeight,
+                brickCount,
+                brickX,
+                brickY,
+                brickWidth,
+                brickHeight,
+                brickVisible
+            });
+
+            await InvokeAsync(StateHasChanged);
+        };
+        timer.Start();
+    }
+
+    void UpdateGame()
+    {
+        ballX += ballDX;
+        ballY += ballDY;
+
+        if (ballX < ballRadius || ballX > 600 - ballRadius) ballDX = -ballDX;
+        if (ballY < ballRadius) ballDY = -ballDY;
+
+        // Loss condition
+        if (ballY > 400 - ballRadius)
+        {
+            gameOver = true;
+            isWin = false;
+            timer.Stop();
+        }
+
+        // Paddle collision
+        if (ballY + ballRadius >= 390 &&
+            ballX >= paddleX && ballX <= paddleX + paddleWidth)
+            ballDY = -ballDY;
+
+        // Brick collision
+        for (int i = 0; i < brickCount; i++)
+        {
+            if (!brickVisible[i]) continue;
+
+            if (ballX > brickX[i] && ballX < brickX[i] + brickWidth &&
+                ballY - ballRadius < brickY[i] + brickHeight && ballY + ballRadius > brickY[i])
+            {
+                brickVisible[i] = false;
+                ballDY = -ballDY;
+                break;
+            }
+        }
+
+        // Win condition
+        if (brickVisible.All(b => !b))
+        {
+            gameOver = true;
+            isWin = true;
+            timer.Stop();
+        }
+    }
+
+    void OnMouseMove(MouseEventArgs e)
+    {
+        paddleX = (float)e.OffsetX - paddleWidth / 2;
+        paddleX = Math.Clamp(paddleX, 0, 600 - paddleWidth);
+    }
+}

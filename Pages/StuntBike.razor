@@ -1,0 +1,29 @@
+@page "/stuntbike"
+@inject IJSRuntime JS
+
+<h3>⛄ Snow Stunt Ride</h3>
+
+<canvas id="gameCanvas" width="800" height="400" tabindex="0"
+        style="border: 2px solid black;"></canvas>
+
+<p style="font-size: 1.2rem; font-weight: bold;" id="scoreText"></p>
+<p style="font-size: 1.5rem; color: red;" id="gameOverText"></p>
+
+<button @onclick="ResetGame" style="font-size: 1rem; padding: 8px 16px; margin-top: 10px;">
+    🔄 Restart
+</button>
+
+@code {
+    private async Task ResetGame()
+    {
+        await JS.InvokeVoidAsync("stuntbike.reset");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("stuntbike.init");
+        }
+    }
+}

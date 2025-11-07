@@ -1,0 +1,141 @@
+@page "/connectfour"
+
+<h3>Connect Four</h3>
+
+<p class="status">@statusMessage</p>
+<p class="log">@logMessage</p>
+
+<table class="board">
+    @for (int row = 0; row < Rows; row++)
+    {
+        <tr>
+            @for (int col = 0; col < Columns; col++)
+            {
+                var localCol = col;
+                <td @onclick="@(() => MakeMove(localCol))" style="background-color:@GetCellColor(row, localCol)">
+                </td>
+            }
+        </tr>
+    }
+</table>
+
+<br />
+<button @onclick="RestartGame">Restart</button>
+
+@code {
+    private const int Rows = 6;
+    private const int Columns = 7;
+    private string[,] board = new string[Rows, Columns];
+    private string currentPlayer = "Red";
+    private bool gameOver = false;
+    private string statusMessage = "Red's turn";
+    private string logMessage = "";
+
+    void MakeMove(int col)
+    {
+        if (col < 0 || col >= Columns)
+        {
+            logMessage = $"Invalid column: {col}";
+            return;
+        }
+
+        if (gameOver)
+            return;
+
+        for (int row = Rows - 1; row >= 0; row--)
+        {
+            if (string.IsNullOrEmpty(board[row, col]))
+            {
+                board[row, col] = currentPlayer;
+                logMessage = $"{currentPlayer} played at [{row}, {col}]";
+
+                if (CheckWinner(row, col))
+                {
+                    statusMessage = $"{currentPlayer} wins!";
+                    gameOver = true;
+                }
+                else if (IsBoardFull())
+                {
+                    statusMessage = "It's a draw!";
+                    gameOver = true;
+                }
+                else
+                {
+                    currentPlayer = (currentPlayer == "Red") ? "Yellow" : "Red";
+                    statusMessage = $"{currentPlayer}'s turn";
+                }
+
+                return;
+            }
+        }
+
+        logMessage = $"Column {col} is full.";
+    }
+
+    void RestartGame()
+    {
+        board = new string[Rows, Columns];
+        currentPlayer = "Red";
+        gameOver = false;
+        statusMessage = "Red's turn";
+        logMessage = "";
+    }
+
+    bool IsBoardFull()
+    {
+        foreach (var cell in board)
+            if (string.IsNullOrEmpty(cell))
+                return false;
+        return true;
+    }
+
+    string GetCellColor(int row, int col)
+    {
+        return board[row, col] switch
+        {
+            "Red" => "red",
+            "Yellow" => "yellow",
+            _ => "#222"
+        };
+    }
+
+    bool CheckWinner(int lastRow, int lastCol)
+    {
+        string player = board[lastRow, lastCol];
+        if (string.IsNullOrEmpty(player))
+            return false;
+
+        return CheckDirection(lastRow, lastCol, 1, 0, player) ||  // vertical
+               CheckDirection(lastRow, lastCol, 0, 1, player) ||  // horizontal
+               CheckDirection(lastRow, lastCol, 1, 1, player) ||  // diagonal \
+               CheckDirection(lastRow, lastCol, 1, -1, player);   // diagonal /
+    }
+
+    bool CheckDirection(int row, int col, int dRow, int dCol, string player)
+    {
+        int count = 1;
+
+        // Check in positive direction
+        count += CountMatches(row, col, dRow, dCol, player);
+        // Check in negative direction
+        count += CountMatches(row, col, -dRow, -dCol, player);
+
+        return count >= 4;
+    }
+
+    int CountMatches(int row, int col, int dRow, int dCol, string player)
+    {
+        int r = row + dRow;
+        int c = col + dCol;
+        int count = 0;
+
+        while (r >= 0 && r < Rows && c >= 0 && c < Columns && board[r, c] == player)
+        {
+            count++;
+            r += dRow;
+            c += dCol;
+        }
+
+        return count;
+    }
+}

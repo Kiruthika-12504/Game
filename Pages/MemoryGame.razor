@@ -1,0 +1,130 @@
+@page "/memory"
+@using System.Timers
+
+<h3>🧠 Memory Matching Game</h3>
+
+<p>Time: @elapsedSeconds seconds</p>
+
+@if (gameWon)
+{
+    <p class="won">🎉 You matched all pairs!</p>
+}
+
+<table class="board">
+    @for (int row = 0; row < 4; row++)
+    {
+        <tr>
+            @for (int col = 0; col < 4; col++)
+            {
+                int index = row * 4 + col;
+                <td @onclick="@(() => FlipCard(index))">
+                    @if (revealed[index] || matched[index])
+                    {
+                        <span>@cards[index]</span>
+                    }
+                    else
+                    {
+                        <span class="hidden">❔</span>
+                    }
+                </td>
+            }
+        </tr>
+    }
+</table>
+
+<button @onclick="RestartGame">🔁 Restart</button>
+
+@code {
+    private string[] emojis = new[] { "🍎", "🐶", "🚗", "🌈", "🎵", "🐱", "🍕", "⚽" };
+    private string[] cards = new string[16];
+    private bool[] revealed = new bool[16];
+    private bool[] matched = new bool[16];
+    private int? firstFlipped = null;
+    private bool gameWon = false;
+    private bool isProcessing = false;
+
+    private int elapsedSeconds = 0;
+    private System.Timers.Timer timer;
+
+    protected override void OnInitialized()
+    {
+        StartGame();
+    }
+
+    void StartGame()
+    {
+        var rng = new Random();
+        cards = emojis.Concat(emojis).OrderBy(_ => rng.Next()).ToArray();
+        revealed = new bool[16];
+        matched = new bool[16];
+        firstFlipped = null;
+        gameWon = false;
+        isProcessing = false;
+        elapsedSeconds = 0;
+
+        timer = new System.Timers.Timer(1000);
+        timer.Elapsed += (s, e) =>
+        {
+            elapsedSeconds++;
+            InvokeAsync(StateHasChanged);
+        };
+        timer.Start();
+    }
+
+    void FlipCard(int index)
+    {
+        if (revealed[index] || matched[index] || gameWon || isProcessing)
+            return;
+
+        revealed[index] = true;
+
+        if (firstFlipped is null)
+        {
+            firstFlipped = index;
+        }
+        else
+        {
+            var secondFlipped = index;
+
+            if (cards[firstFlipped.Value] == cards[secondFlipped])
+            {
+                matched[firstFlipped.Value] = true;
+                matched[secondFlipped] = true;
+                firstFlipped = null;
+                CheckWin();
+            }
+            else
+            {
+                isProcessing = true;
+                StateHasChanged();
+                Task.Delay(1000).ContinueWith(_ =>
+                {
+                    revealed[firstFlipped.Value] = false;
+                    revealed[secondFlipped] = false;
+                    firstFlipped = null;
+                    isProcessing = false;
+                    InvokeAsync(() =>
+                    {
+                        StateHasChanged();
+                        CheckWin();
+                    });
+                });
+            }
+        }
+    }
+
+    void CheckWin()
+    {
+        if (matched.All(m => m))
+        {
+            gameWon = true;
+            timer?.Stop();
+        }
+    }
+
+    void RestartGame()
+    {
+        timer?.Stop();
+        StartGame();
+    }
+}
